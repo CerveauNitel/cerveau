@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mon second cerveau</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self' https://api.github.com; img-src 'self' data:">
+<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#070a24"><link rel="icon" href="icon-192.png">
+<style>
+:root{--bg:#070a24;--card:#121640;--line:#2b2f6b;--txt:#eeedff;--mut:#a3a2d0;--acc:#9b6bff;--on:#fff;--warm:#f0b45a}
+@media (prefers-color-scheme:light){:root{--bg:#f5f4fc;--card:#fff;--line:#dcd9f0;--txt:#17163a;--mut:#5d5b85;--acc:#6c3fe0;--warm:#a86a10}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--txt);font:16px/1.45 system-ui,sans-serif}
+main{max-width:760px;margin:0 auto;padding:12px 14px 60px}
+button,input,select,textarea{font:inherit;color:inherit}
+button{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 13px;cursor:pointer}
+button.pri{background:var(--acc);border-color:var(--acc);color:var(--on)}
+input,select,textarea{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:9px}
+a{color:var(--acc);overflow-wrap:anywhere}
+:focus-visible{outline:2px solid var(--warm);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{display:flex;justify-content:space-between;align-items:center;gap:10px}
+h1{font-size:1.25rem;margin:6px 0}
+nav{display:flex;gap:6px;overflow-x:auto;padding:8px 0;position:sticky;top:0;background:var(--bg);z-index:2}
+nav button{white-space:nowrap}
+nav button[aria-selected=true]{background:var(--acc);border-color:var(--acc);color:var(--on)}
+.tools{display:flex;gap:8px;margin:4px 0 12px}
+#msg{color:var(--mut);font-size:.9rem;min-height:1.3em;margin:0 0 6px}
+.item{display:flex;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px}
+.item input[type=checkbox]{width:24px;height:24px;flex:none;accent-color:var(--acc)}
+.item>div{flex:1;min-width:0}
+.item.done h2{text-decoration:line-through;color:var(--mut)}
+.item h2{font-size:1rem;margin:0 0 2px;overflow-wrap:anywhere}
+.meta{color:var(--mut);font-size:.82rem;margin:0 0 4px}
+.item p{margin:4px 0;overflow-wrap:anywhere;white-space:pre-wrap}
+.avis{border-left:3px solid var(--warm);padding-left:8px;font-size:.92rem}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.lk{background:none;border:0;padding:2px 0;color:var(--mut);text-decoration:underline}
+canvas{width:100%;height:68vh;background:var(--card);border:1px solid var(--line);border-radius:14px;touch-action:manipulation}
+dialog{background:var(--card);color:var(--txt);border:1px solid var(--line);border-radius:16px;width:min(94vw,520px);padding:16px}
+dialog::backdrop{background:#000a}
+label{display:block;font-size:.85rem;color:var(--mut);margin-bottom:9px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+footer{margin-top:24px;color:var(--mut);font-size:.85rem}
+</style>
+<main>
+<header><h1>🧠 Mon second cerveau</h1><button class="pri" id="add">+ Ajouter</button></header>
+<nav id="tabs" role="tablist"></nav>
+<div class="tools"><input id="q" type="search" placeholder="Rechercher un titre, un thème…" aria-label="Rechercher"></div>
+<p id="sync" class="meta" aria-live="polite"></p>
+<p id="msg" aria-live="polite">Chargement…</p>
+<div id="list"></div>
+<div id="map" hidden><div class="row" style="margin-bottom:8px"><button id="back" hidden>← Retour</button><span id="crumb" class="meta"></span></div><canvas id="cv" aria-label="Carte des connexions entre les fiches"></canvas><p class="meta">Touche un bloc pour l'ouvrir, puis une rubrique ou une fiche.</p></div>
+<footer><p>Une copie reste sur cet appareil. Pense aussi à la sauvegarde complète.</p>
+<div class="row"><button id="xmd">Exporter (Markdown)</button><button id="xjs">Sauvegarde complète</button><button id="imp">Restaurer</button><button id="cfg">Synchronisation</button><input type="file" id="file" accept=".json" hidden></div></footer>
+</main>
+<dialog id="gdlg"><form id="g">
+<p class="meta">La clé reste sur cet appareil. Ne la partage avec personne.</p>
+<label>Nom de ton compte GitHub<input name="owner" required autocapitalize="off"></label>
+<label>Nom de l'espace privé<input name="repo" required autocapitalize="off"></label>
+<label>Clé d'accès<input name="token" type="password" required autocomplete="off"></label>
+<div class="row"><button class="pri">Synchroniser</button><button type="button" id="gcancel">Fermer</button><button type="button" id="goff">Oublier la clé</button></div>
+</form></dialog>
+<dialog id="dlg"><form id="f">
+<label>Titre<input name="title" required></label>
+<label>Lien (facultatif)<input name="url" inputmode="url" placeholder="https://"></label>
+<div class="two">
+<label>Rubrique<select name="cat"></select></label>
+<label>Statut<select name="status"></select></label>
+<label>Envie<select name="mood"><option value="">—</option><option>Me détendre</option><option>Apprendre</option><option>Me motiver</option></select></label>
+<label>Temps<select name="time"><option value="">—</option><option>10 min</option><option>1 h</option><option>Long</option></select></label>
+</div>
+<label>Thèmes, séparés par des virgules<input name="tags"></label>
+<label>Mes notes<textarea name="note" rows="4"></textarea></label>
+<div class="row"><button class="pri">Enregistrer</button><button type="button" id="cancel">Annuler</button><button type="button" id="del">Supprimer</button></div>
+</form></dialog>
+<script>
+const CATS={anime:"Anime",musique:"Musique",perso:"Développement perso",culture:"Culture",formation:"Formation",livre:"Livres",note:"Notes",jour:"Ma journée"};
+const ST={inbox:"À trier",now:"Maintenant",later:"Plus tard",done:"Fait / lu",dropped:"Écarté"};
+const TABS={map:"Carte",today:"Ma journée",inbox:"À trier",...Object.fromEntries(Object.entries(CATS).filter(([k])=>k!=="jour")),done:"Fait / lu"};
+const $=s=>document.querySelector(s), f=$("#f");
+let items={},tab="map",editing=null,ready=false,nodes=[];
+try{tab=localStorage.getItem("tab")||tab}catch(e){}
+if(!TABS[tab])tab="map";
+const say=t=>$("#msg").textContent=t;
+function el(tag,text,cls){const e=document.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;return e}
+const all=()=>Object.values(items).filter(i=>!i.deleted).sort((a,b)=>(b.created||0)-(a.created||0));
+const local=()=>{try{localStorage.setItem("brain",JSON.stringify(items))}catch(e){say("Impossible d'enregistrer sur cet appareil.")}};
+function save(it){
+  items[it.id]={...it,updated:Date.now()};local();render();later();
+}
+function remove(id){
+  items[id]={id,deleted:true,updated:Date.now()};local();render();later();
+}
+function visible(){
+  const q=$("#q").value.trim().toLowerCase();
+  if(q)return all().filter(i=>[i.title,i.note,i.advice,...(i.tags||[])].join(" ").toLowerCase().includes(q));
+  if(tab==="today")return all().filter(i=>i.status==="now");
+  if(tab==="inbox")return all().filter(i=>i.status==="inbox");
+  if(tab==="done")return all().filter(i=>i.status==="done");
+  return all().filter(i=>i.cat===tab&&i.status!=="dropped");
+}
+function card(i){
+  const a=el("article",null,"item"+(i.status==="done"?" done":""));
+  const c=el("input");c.type="checkbox";c.checked=i.status==="done";c.setAttribute("aria-label","Fait ou lu : "+i.title);
+  c.onchange=()=>save({...i,status:c.checked?"done":"later"});
+  const d=el("div");d.append(el("h2",i.title),el("p",[CATS[i.cat],ST[i.status],i.mood,i.time].filter(Boolean).join(" · "),"meta"));
+  if(i.advice)d.append(el("p","Mon avis : "+i.advice,"avis"));
+  if(i.note)d.append(el("p",i.note));
+  if(i.tags?.length)d.append(el("p",i.tags.map(t=>"#"+t).join(" "),"meta"));
+  const r=el("div",null,"row");
+  if(/^https:\/\//.test(i.url||"")){const l=el("a","Ouvrir le lien ↗");l.href=i.url;l.target="_blank";l.rel="noopener";r.append(l)}
+  const m=el("button","Modifier","lk");m.onclick=()=>open(i);r.append(m);d.append(r);a.append(c,d);return a;
+}
+function render(){
+  const n=$("#tabs"),sx=n.scrollLeft;n.replaceChildren(...Object.entries(TABS).map(([k,v])=>{
+    const count=k==="inbox"?all().filter(i=>i.status==="inbox").length:0;
+    const b=el("button",v+(count?" ("+count+")":""));b.setAttribute("role","tab");b.setAttribute("aria-selected",k===tab);
+    b.onclick=()=>{tab=k;$("#q").value="";try{localStorage.setItem("tab",k)}catch(e){}render()};return b}));
+  n.scrollLeft=sx;
+  const isMap=tab==="map"&&!$("#q").value.trim();
+  $("#map").hidden=!isMap;$("#list").hidden=isMap;
+  if(isMap)return draw();
+  if(tab==="today"&&!$("#q").value.trim())return day();
+  const v=visible();$("#list").replaceChildren(...v.map(card));
+  if(ready)say(v.length?"":"Rien ici pour le moment.");
+}
+const BLOCKS={"Divertissement":["anime","musique"],"Grandir":["perso","formation"],"Savoir":["culture","livre"],"Mes notes":["note"]};
+let path=[];
+const HUE={"Divertissement":"#ff7fb6","Grandir":"#9b6bff","Savoir":"#4f8dff","Mes notes":"#f0b45a"};
+const SLOTS={matin:"🚆 Train du matin",journee:"☀️ Journée",soir:"🌙 Train du soir"};
+const drafts={};
+const iso=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
+function day(){
+  const t=iso(),list=$("#list"),focus=document.activeElement?.dataset?.slot;
+  if(ready)say("");
+  const tasks=all().reverse().filter(i=>i.cat==="jour"&&i.status!=="dropped"&&(i.date===t||(i.status!=="done"&&(i.date||"")<t)));
+  const out=[el("h2",new Date().toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long"}))];
+  for(const[k,label]of Object.entries(SLOTS)){
+    out.push(el("h3",label),...tasks.filter(i=>(i.slot||"journee")===k).map(card));
+    const form=el("form",null,"tools"),inp=el("input"),b=el("button","Ajouter");
+    inp.placeholder="Une envie, une tâche…";inp.setAttribute("aria-label","Ajouter : "+label);inp.dataset.slot=k;inp.value=drafts[k]||"";inp.oninput=()=>drafts[k]=inp.value;
+    form.onsubmit=e=>{e.preventDefault();const title=inp.value.trim();if(!title||!ready)return;drafts[k]="";
+      save({id:"j"+Date.now().toString(36),created:Date.now(),title,cat:"jour",status:"now",slot:k,date:t})};
+    form.append(inp,b);out.push(form);
+  }
+  const ideas=all().filter(i=>i.cat!=="jour"&&i.status==="now");
+  if(ideas.length)out.push(el("h3","💡 Du cerveau, pour maintenant"),...ideas.map(card));
+  list.replaceChildren(...out);
+  if(focus)list.querySelector(`[data-slot="${focus}"]`)?.focus();
+}
+function draw(){
+  if(ready)say("");
+  const cv=$("#cv"),w=cv.clientWidth,h=cv.clientHeight,r=devicePixelRatio||1,x=cv.getContext("2d");
+  if(!w)return;cv.width=w*r;cv.height=h*r;x.scale(r,r);x.clearRect(0,0,w,h);
+  x.fillStyle="#070a24";x.fillRect(0,0,w,h);
+  const dots=[];for(let k=0;k<90;k++){const a=k*2.4,d=Math.sqrt((k+.5)/90);dots.push([w/2+Math.cos(a)*d*w*.47,h/2+Math.sin(a)*d*h*.45])}
+  x.strokeStyle="#8b7bff22";dots.forEach((p,i)=>dots.slice(i+1).forEach(q=>{if(Math.hypot(p[0]-q[0],p[1]-q[1])<70){x.beginPath();x.moveTo(...p);x.lineTo(...q);x.stroke()}}));
+  x.fillStyle="#b9a8ff55";dots.forEach(p=>{x.beginPath();x.arc(p[0],p[1],2,0,7);x.fill()});
+  const list=all().filter(i=>i.status!=="dropped"),lines=[];nodes=[];
+  const count=c=>list.filter(i=>i.cat===c).length;
+  const add=(label,px,py,size,color,go,from)=>{const n={label,x:Math.max(size+4,Math.min(w-size-4,px)),y:Math.max(size+4,Math.min(h-size-20,py)),r:size,color,go};nodes.push(n);if(from)lines.push([from,n]);return n};
+  const around=(c,k,total,rx,ry,off)=>{const a=off+k/total*6.283;return[c.x+Math.cos(a)*rx,c.y+Math.sin(a)*ry]};
+  const fiche=i=>()=>open(i), go=p=>()=>{path=p;draw()};
+  const [b,c]=path;
+  if(!b){
+    const root=add("Mon cerveau",w/2,h/2,20,"#ffffff",null);
+    Object.entries(BLOCKS).forEach(([name,cats],k)=>{
+      const bx=w*(k%2?.7:.3),by=h*(k<2?.3:.68),n=add(name,bx,by,17,HUE[name],go([name]),root);
+      cats.forEach((cat,j)=>{const px=bx+(cats.length>1?(j?1:-1)*w*.13:0),py=by+(k<2?-1:1)*h*(cats.length>1&&j?.2:.13);
+        add((cat==="perso"?"Perso":CATS[cat])+" ("+count(cat)+")",px,py,9,HUE[name],go([name,cat]),n)})});
+  }else{
+    const color=HUE[b],center=add(c?CATS[c]:b,w/2,h/2,22,color,null);
+    const kids=c?list.filter(i=>i.cat===c):BLOCKS[b];
+    kids.slice(0,12).forEach((k,j)=>{
+      const [px,py]=around(center,j,Math.min(kids.length,12),w*.3,h*.3,-1.57);
+      if(c)add(k.title,px,py,10,k.status==="done"?"#77759a":color,fiche(k),center);
+      else{const n=add(CATS[k],px,py,14,color,go([b,k]),center);
+        const sub=list.filter(i=>i.cat===k).slice(0,3),dir=n.y<=h/2?-1:1;
+        sub.forEach((i,m)=>add(i.title,n.x+(m%2?1:-1)*(sub.length>1?w*.12:0),n.y+dir*h*(.08+m*.07),7,color,fiche(i),n))}
+    });
+  }
+  x.strokeStyle="#a78bff99";lines.forEach(([p,q])=>{x.beginPath();x.moveTo(p.x,p.y);x.lineTo(q.x,q.y);x.stroke()});
+  x.textAlign="center";
+  nodes.forEach(n=>{x.shadowColor=n.color;x.shadowBlur=18;x.fillStyle=n.color;x.beginPath();x.arc(n.x,n.y,n.r,0,7);x.fill();x.shadowBlur=0;
+    if(n.r<=7&&!path.length)return;
+    x.font=(n.r>12?"bold 14px":"12px")+" system-ui";const t=n.label.length>22?n.label.slice(0,21)+"…":n.label,half=x.measureText(t).width/2+4;
+    const tx=Math.max(half,Math.min(w-half,n.x));x.fillStyle="#070a24cc";x.fillRect(tx-half,n.y+n.r+3,half*2,17);x.fillStyle="#eeedff";x.fillText(t,tx,n.y+n.r+16)});
+  $("#crumb").textContent=["Mon cerveau",b,c&&CATS[c]].filter(Boolean).join(" › ");
+  $("#back").hidden=!b;
+}
+$("#back").onclick=()=>{path.pop();draw()};
+$("#cv").onclick=e=>{const n=nodes.find(n=>Math.hypot(n.x-e.offsetX,n.y-e.offsetY)<Math.max(22,n.r+8));if(n&&n.go)n.go()};
+for(const[sel,o]of[["cat",CATS],["status",ST]])for(const[k,v]of Object.entries(o))f.elements[sel].add(new Option(v,k));
+function open(i){
+  editing=i;f.reset();
+  const d=i||{cat:CATS[tab]?tab:"note",status:"inbox"};
+  for(const k of["title","url","cat","status","mood","time","note"])f.elements[k].value=d[k]||"";
+  f.elements.tags.value=(d.tags||[]).join(", ");$("#del").hidden=!i;$("#del").textContent="Supprimer";$("#dlg").showModal();
+}
+$("#add").onclick=()=>open(null);
+$("#cancel").onclick=()=>$("#dlg").close();
+$("#del").onclick=e=>{if(e.target.textContent==="Supprimer"){e.target.textContent="Confirmer la suppression";return}remove(editing.id);$("#dlg").close()};
+f.onsubmit=e=>{e.preventDefault();const d=Object.fromEntries(new FormData(f));
+  d.tags=d.tags.split(",").map(t=>t.trim()).filter(Boolean);
+  const base=editing?items[editing.id]||editing:{id:"i"+Date.now().toString(36),created:Date.now(),date:iso(),slot:"journee"};
+  save({...base,...d});$("#dlg").close()};
+$("#q").oninput=render;
+addEventListener("resize",()=>{if(!$("#map").hidden)draw()});
+function give(filename,data){const a=el("a");a.href=URL.createObjectURL(new Blob([data]));a.download=filename;a.click()}
+const markdown=()=>"# Mon second cerveau\n"+Object.entries(CATS).map(([k,v])=>"\n## "+v+"\n"+all().filter(i=>i.cat===k).map(i=>
+  `- [${i.status==="done"?"x":" "}] ${i.url?`[${i.title}](${i.url})`:i.title} (${ST[i.status]}) ${(i.tags||[]).map(t=>"#"+t.replace(/\s+/g,"-")).join(" ")}${i.advice?"\n  - Avis : "+i.advice:""}${i.note?"\n  - Note : "+i.note.replace(/\n/g," "):""}`).join("\n")).join("\n")+"\n";
+$("#xjs").onclick=()=>give("second-cerveau.json",JSON.stringify(all(),null,1));
+$("#xmd").onclick=()=>give("second-cerveau.md",markdown());
+$("#imp").onclick=()=>$("#file").click();
+$("#file").onchange=async e=>{try{const a=JSON.parse(await e.target.files[0].text());let n=0;
+  for(const i of a)if(i&&/^[\w-]+$/.test(i.id)&&typeof i.title==="string"){save(i);n++}say(n+" fiche(s) restaurée(s).")}catch(x){say("Ce fichier n'est pas une sauvegarde valide.")}e.target.value=""};
+const conf=()=>{try{return JSON.parse(localStorage.getItem("gh"))}catch(e){return null}};
+const info=t=>$("#sync").textContent=t;
+const b64=t=>{const u=new TextEncoder().encode(t);let r="";for(const c of u)r+=String.fromCharCode(c);return btoa(r)};
+const unb64=t=>new TextDecoder().decode(Uint8Array.from(atob(t.replace(/\s/g,"")),c=>c.charCodeAt(0)));
+async function api(c,path,opt={}){
+  const r=await fetch(`https://api.github.com/repos/${encodeURIComponent(c.owner)}/${encodeURIComponent(c.repo)}${path}`,{...opt,cache:"no-store",headers:{Authorization:"Bearer "+c.token,Accept:"application/vnd.github+json"}});
+  if(r.status===404&&path&&!opt.method)return null;
+  if(!r.ok){const e=new Error("http");e.status=r.status;throw e}
+  return r.json();
+}
+async function read(c,name){
+  const f=await api(c,"/contents/"+name);if(!f)return{text:null};
+  const content=f.content||(await api(c,"/git/blobs/"+f.sha)).content;
+  return{text:unb64(content),sha:f.sha};
+}
+const put=(c,name,text,sha)=>api(c,"/contents/"+name,{method:"PUT",body:JSON.stringify({message:"Mise à jour "+name,content:b64(text),sha})});
+const pack=o=>JSON.stringify(Object.values(o).sort((a,b)=>a.id<b.id?-1:1),null,1)+"\n";
+let busy=false,again=false,timer;
+function later(){clearTimeout(timer);if(conf()){info("Modifications à envoyer…");timer=setTimeout(sync,1500)}}
+async function sync(){
+  const c=conf();if(!c)return info("Enregistré sur cet appareil. Synchronisation non configurée.");
+  if(busy){again=true;return}busy=true;info("Synchronisation…");
+  try{
+    const repo=await api(c,"");
+    if(!repo.private){info("⚠️ Cet espace est public : rien n'a été envoyé. Choisis un espace privé.");return}
+    for(let n=0;;n++){
+      const remote=await read(c,"fiches.json"),theirs={};
+      if(remote.text)for(const i of JSON.parse(remote.text))if(i&&/^[\w-]+$/.test(i.id))theirs[i.id]=i;
+      for(const i of Object.values(theirs))if(!items[i.id]||(i.updated||0)>(items[i.id].updated||0))items[i.id]=i;
+      local();
+      const text=pack(items);
+      try{
+        if(text!==remote.text){await put(c,"fiches.json",text,remote.sha);
+          const md=await read(c,"second-cerveau.md");await put(c,"second-cerveau.md",markdown(),md.sha)}
+        break;
+      }catch(e){if(n>2||![409,422].includes(e.status))throw e}
+    }
+    render();info("✓ Synchronisé à "+new Date().toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"}));
+  }catch(e){info(e.status===401?"Clé refusée ou expirée : ouvre « Synchronisation »."
+    :e.status===403||e.status===404?"Accès impossible : vérifie le nom de l'espace et les droits de la clé."
+    :"Pas synchronisé. Tes modifications sont gardées ici et repartiront plus tard.")}
+  finally{busy=false;if(again){again=false;later()}}
+}
+const g=$("#g");
+$("#cfg").onclick=()=>{const c=conf()||{};for(const k of["owner","repo","token"])g.elements[k].value=c[k]||"";$("#gdlg").showModal()};
+$("#gcancel").onclick=()=>$("#gdlg").close();
+$("#goff").onclick=()=>{localStorage.removeItem("gh");$("#gdlg").close();sync()};
+g.onsubmit=e=>{e.preventDefault();const c=Object.fromEntries(new FormData(g));for(const k in c)c[k]=c[k].trim();
+  try{localStorage.setItem("gh",JSON.stringify(c))}catch(x){}$("#gdlg").close();sync()};
+addEventListener("online",sync);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)sync()});
+try{items=JSON.parse(localStorage.getItem("brain"))||{}}catch(e){}
+ready=true;say("");render();sync();
+if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js");
+</script>
+</body>
+</html>
